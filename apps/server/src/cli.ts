@@ -117,7 +117,8 @@ async function runServe(argv: string[]) {
     prepareSourceProxies: true,
     backgroundCheckpoints: true,
     telemetry: { posthogKey: isSea() ? DEFAULT_POSTHOG_KEY : undefined },
-    modelPrices: { fetch },
+    // SCARLET_OFFLINE=1: no live price-list download; the bundled snapshot is used.
+    modelPrices: { fetch: /^(1|true|yes|on)$/i.test(process.env.SCARLET_OFFLINE ?? "") ? undefined : fetch },
   });
 
   const hostname = solo ? "127.0.0.1" : (process.env.SCARLET_HOST ?? "127.0.0.1");
