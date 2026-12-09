@@ -1,5 +1,8 @@
 # Headless Scarlet engine + browser gateway (Hermes fork). Build context: repo root.
 FROM node:22-bookworm
+# IPv6 routes are broken on this host: force IPv4 for apt and Node during build.
+RUN echo 'Acquire::ForceIPv4 "true";' > /etc/apt/apt.conf.d/99ipv4
+ENV NODE_OPTIONS=--dns-result-order=ipv4first
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg chromium fonts-liberation ca-certificates curl \
       build-essential python3 bubblewrap socat \
     && rm -rf /var/lib/apt/lists/*
