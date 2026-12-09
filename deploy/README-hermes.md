@@ -42,3 +42,16 @@ lands in Needs review where the editor can keep or reject it.
 - No headless Chrome in this image (the host root filesystem is small): Scarlet's `graphic_render` HTML graphics need it.
 - Transcription is off (`transcription: none`) until a model is bundled or pointed at.
 - Browser mode cannot sign in to Claude/Codex/Gemini (that is native-only); the editor, review and export flows work.
+
+## One app: Scarlet + the studio dashboard
+
+`http://10.0.0.117:8733` is the single entry (one Basic login). The gateway proxies `/studio/*` (prefix stripped) to the
+studio-export service on `127.0.0.1:8455` (gateway is on the host network). `:8455` still works on its own.
+
+- Web: `Encode` and `Files` next to Projects (`/encode`, `/files`, `apps/web/src/pages/StudioPage.tsx`, `lib/studio.ts`,
+  `hub.css`); project cards show the latest encode; the editor's ⋯ menu has **Encode on Will's box** (H.264/HEVC/ProRes):
+  `POST /studio/api/scarlet/encode {projectId, project, encoder, fresh:true}` renders the timeline, copies it, queues it.
+- Service side (`/opt/studio-export/app.py`, not in this repo): `/api/encode/jobs` adds `projectId`; `/api/encode/file?job=`
+  downloads the output; job->project map in `/var/lib/studio-export/jobmap.json`.
+- Web rebuild without a new image: run `apps/web` build inside the existing `scarlet-hermes` image with the source mounted,
+  copy `dist` to `/srv/spdata/scarlet/web`, re-add the `scarlet-session.js` tag, `docker restart scarlet-gateway`.

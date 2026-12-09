@@ -18,6 +18,8 @@ import { rememberProject } from "../lib/updatePlace";
 import { clearVersionPlaces } from "../stores/versionPlaces";
 import { Dropzone, type ImportSource } from "../components/media/UploadDropzone";
 import { useImportTranscription } from "../components/media/TranscriptionAction";
+import { StudioNav } from "../components/studio/StudioNav";
+import { watchEncodes } from "../lib/studio";
 import { WindowActions } from "../components/shell/WorkspaceNavigation";
 import { TrashView, trashChanged, useTrash } from "../components/shell/TrashView";
 import { FfmpegSetupBanner, useFfmpegMissing } from "../components/shell/FfmpegSetup";
@@ -201,6 +203,7 @@ export function ProjectsPage() {
     rememberProject(null);
     clearVersionPlaces();
   }, []);
+  useEffect(() => watchEncodes(), []);
   const localList = useProjectStore(s => s.list);
   const {view:devices,peers,refresh:refreshDevices} = useDeviceList(true);
   const [filter,setFilter]=useState("all");
@@ -363,6 +366,7 @@ export function ProjectsPage() {
           <main className={empty || signIn ? "library-page library-welcome" : "library-page"}>
             <header className="library-heading" data-tauri-drag-region="deep">
               <h1>{signIn ? "Scarlet" : "Projects"}</h1>
+              {!signIn && <StudioNav />}
               <span ref={selectionSlot} className="contents" />
               <div className="flex-1" />
               {!signIn && (hasArchived || hasTrash) && <div className="view-switch library-filter" role="group" aria-label="Project status">

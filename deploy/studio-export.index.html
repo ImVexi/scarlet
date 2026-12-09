@@ -1,0 +1,278 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Studio</title>
+<style>
+:root{--bg:#f4f5f8;--card:#fff;--ink:#1c2330;--mut:#667085;--acc:#2f6bff;--ok:#16a34a;--err:#dc2626;--warn:#d97706;--line:#e4e7ec}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
+main{max-width:1400px;margin:0 auto;padding:16px 16px 40px}h1{font-size:22px;margin:4px 0 0}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--mut);margin:0 0 10px}
+.grid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.left{order:2;min-width:0}.right{order:1;display:flex;flex-direction:column;gap:16px;min-width:0}
+@media(min-width:1000px){.grid{grid-template-columns:minmax(0,1fr) 400px}.left{order:1}.right{order:2}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}
+.m{color:var(--mut);font-size:13px}.n{font-weight:600;word-break:break-word}
+button,.btn{font:inherit;font-weight:600;border:0;border-radius:10px;padding:8px 14px;background:var(--acc);color:#fff;cursor:pointer;min-height:40px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.s{background:#eef2ff;color:var(--acc)}.e{background:#fef2f2;color:var(--err)}button[disabled],.dis{opacity:.45;cursor:not-allowed}
+.sm{min-height:32px;padding:5px 10px;font-size:13px}
+.big{min-height:52px;font-size:16px;width:100%;margin-top:8px}
+.st{display:flex;flex-direction:column;gap:10px}.st div.r{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:var(--mut);flex:0 0 auto}.ok{background:var(--ok)}.bad{background:var(--err)}.wn{background:var(--warn)}
+code{background:#eef0f4;padding:2px 6px;border-radius:6px;word-break:break-all;font-size:13px}
+.prow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;padding:14px 0;border-top:1px solid var(--line)}
+.prow:first-of-type{border-top:0}.act{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tag{font-size:11px;background:#ecfdf3;color:#067647;border-radius:20px;padding:2px 8px;margin-left:6px;font-weight:600;white-space:nowrap}
+.bar{height:8px;background:#eef0f4;border-radius:6px;overflow:hidden;margin-top:6px;grid-column:1/-1}.bar i{display:block;height:100%;background:var(--acc);transition:width .4s}
+.bar.done i{background:var(--ok)}.bar.err i{background:var(--err)}.note{grid-column:1/-1;font-size:13px}
+details{margin-top:16px}summary{cursor:pointer;font-weight:600;padding:2px 0}
+input[type=search],input[type=text],input[type=number],select{font:inherit;width:100%;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:inherit;min-height:42px}
+input[type=search]{margin:10px 0}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px 8px;border-top:1px solid var(--line);text-align:left;word-break:break-all}td.r,th.r{text-align:right;white-space:nowrap}
+@media(max-width:699px){.prow{grid-template-columns:minmax(0,1fr)}.prow .act{width:100%}.prow .act button,.prow .act .btn{flex:1 1 auto}}
+ol{padding-left:20px;margin:8px 0}.paths{display:flex;flex-direction:column;gap:8px}.paths div{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+header.top{display:flex;flex-direction:column;gap:12px;margin-bottom:14px}
+.brandline{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+nav.tabs{display:flex;gap:6px;background:#e9ebf1;border-radius:12px;padding:4px;position:sticky;top:0;z-index:5;margin:0 0 16px}
+nav.tabs button{flex:1 1 0;background:transparent;color:var(--mut);min-height:42px;border-radius:9px;padding:6px 8px;font-size:14px;line-height:1.15;flex-direction:column;gap:1px}
+nav.tabs button b{font-size:14px}nav.tabs button small{font-size:10px;font-weight:600;opacity:.75;letter-spacing:.04em;text-transform:uppercase}
+nav.tabs button[aria-selected=true]{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(16,24,40,.08)}
+section[hidden]{display:none}
+.statusbar{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px 18px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+.statusbar .si{display:flex;align-items:center;gap:6px;font-size:13px;min-width:0}
+.statusbar .si span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.banner{background:#fffaeb;border:1px solid #fedf89;color:#93370d;border-radius:12px;padding:12px 14px;font-size:13px;margin-bottom:16px}
+.form{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:760px){.form{grid-template-columns:repeat(2,minmax(0,1fr))}.form .wide{grid-column:1/-1}}
+.form label{display:block;font-size:12px;font-weight:600;color:var(--mut);margin-bottom:4px}
+.form input[type=file]{font:inherit;font-size:13px;width:100%;padding:9px;border:1px dashed var(--line);border-radius:10px;background:#fbfcfe}
+.job{padding:12px 0;border-top:1px solid var(--line)}.job:first-of-type{border-top:0}
+.jrow{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+</style></head><body><main>
+<header class="top">
+<div class="brandline"><h1>Studio</h1><a class="m" href="/" style="text-decoration:none">&larr; Scarlet editor</a><span class="m" id="enginehint"></span></div>
+<div class="statusbar" id="status"><span class="m">Loading…</span></div>
+</header>
+
+<nav class="tabs" role="tablist">
+<button role="tab" data-tab="edit" aria-selected="true"><b>Edit</b><small>Scarlet</small></button>
+<button role="tab" data-tab="encode" aria-selected="false"><b>Encode</b><small>Will's box</small></button>
+<button role="tab" data-tab="files" aria-selected="false"><b>Files</b><small>&amp; drives</small></button>
+</nav>
+
+<section id="tab-edit">
+<div class="card"><h2>Scarlet projects</h2><div id="projects" class="m">Loading…</div></div>
+</section>
+
+<section id="tab-encode" hidden>
+<div id="encbanner"></div>
+<div class="card" id="sendcard" style="margin-bottom:16px"><h2>Send a file to the box</h2>
+<form class="form" id="upform">
+<div class="wide"><label for="upfile">Media file</label><input type="file" id="upfile" name="file" required></div>
+<div><label for="upenc">Encoder</label><select id="upenc"><option value="h264">H.264 (crf 20)</option><option value="hevc">HEVC (crf 22)</option><option value="prores">ProRes</option></select></div>
+<div><label for="upcrf">CRF / quality</label><input type="number" id="upcrf" value="20" min="0" max="51" step="1"></div>
+<div><label for="upsize">Resolution</label><select id="upsize"><option value="">Keep source</option><option value="1920x1080">Fit 1920×1080</option><option value="1280x720">Fit 1280×720</option></select></div>
+<div><label for="uppreset">Preset</label><select id="uppreset"><option value="medium">medium</option><option value="slow">slow</option><option value="fast">fast</option><option value="veryfast">veryfast</option></select></div>
+<div class="wide"><label for="upnote">Note (optional)</label><input type="text" id="upnote" placeholder="what this clip is for"></div>
+<div class="wide"><button class="big" type="submit" id="upbtn">Send to render box</button><div class="m" id="upmsg" style="margin-top:8px">Up to 20 GB. The box encodes it and writes the result to Exports.</div></div>
+</form></div>
+<div class="card"><h2>Recent encode jobs</h2><div id="encjobs" class="m">Loading…</div>
+<p class="m" style="margin:12px 0 0">Finished files land in <code>/srv/render/Exports/&lt;jobId&gt;/</code> and appear under <b>Files</b>.</p></div>
+</section>
+
+<section id="tab-files" hidden>
+<div class="grid"><div class="left">
+<div class="card"><h2>Projects</h2><div id="fprojects" class="m">Loading…</div>
+<details id="otherd"><summary>Other files <span class="m" id="ocount"></span></summary>
+<input type="search" id="q" placeholder="Search other files…"><div style="overflow-x:auto"><table id="other"></table></div></details></div>
+</div><div class="right">
+<div class="card"><h2>USB drive</h2><div id="drives" class="m">Loading…</div></div>
+<div class="card"><h2>On your PC</h2>
+<div id="comp"></div>
+<ol class="m"><li>Download and run the companion app for your PC.</li><li>It pulls new exports from the share automatically.</li><li>Or open the share path below in Explorer (user <b>vex</b>).</li></ol>
+<div class="paths" id="paths"></div>
+<p class="m"><b>Render share:</b> drop files into <b>_Drop</b> – they are sorted automatically. Finished renders appear in <b>Exports</b>.</p></div>
+</div></div>
+</section>
+
+<script>
+const $=id=>document.getElementById(id);
+let drives=[],exps=[],jobs={},rs={},info={},sp={projects:[],engine:false},enc={jobs:[],available:false},tab='edit',last={edit:0,encode:0,files:0},busy={};
+const MAXUP=20*1024**3;
+const fmt=b=>b==null?'?':b>=2**40?(b/2**40).toFixed(1)+' TB':b>=2**30?(b/2**30).toFixed(1)+' GB':b>=2**20?(b/2**20).toFixed(1)+' MB':(b/1024|0)+' KB';
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ago=t=>{if(!t)return '—';const s=Date.now()/1000-t;if(s<0)return 'just now';if(s<90)return 'just now';if(s<5400)return Math.round(s/60)+' min ago';if(s<172800)return Math.round(s/3600)+' h ago';return Math.round(s/86400)+' d ago'};
+const dur=s=>{if(s==null)return '—';s=Math.round(s);const m=Math.floor(s/60),x=s%60;return m+':'+String(x).padStart(2,'0')};
+const when=t=>t?new Date(t*1000).toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
+async function api(p,body){const r=await fetch(p,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});return r.json()}
+
+function renderTabs(){
+ document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab==tab)));
+ ['edit','encode','files'].forEach(t=>{$('tab-'+t).hidden=t!=tab});
+}
+function setTab(t,keep){tab=t;if(!keep)history.replaceState(null,'','#'+t);renderTabs();loadTab(t)}
+
+function renderStatus(){
+ const d=drives[0];
+ let h=`<span class="si"><span class="dot ${d?'ok':''}"></span><span>USB: <b>${d?esc(d.label||d.dev):'none'}</b>${d?' <span class="m">'+fmt(d.size)+'</span>':''}</span></span>`;
+ const on=rs.service=='active';
+ h+=`<span class="si"><span class="dot ${on?'ok':'bad'}"></span><span>Render sync: <b>${esc(rs.service||'…')}</b></span></span>`;
+ h+=`<span class="si"><span class="dot ${rs.remote?'ok':'bad'}"></span><span>Render box: <b>${rs.remote?'reachable':'unreachable'}</b></span></span>`;
+ h+=`<span class="si"><span class="dot ${sp.engine?'ok':'bad'}"></span><span>Scarlet: <b>${sp.engine?'engine up':'engine down'}</b></span></span>`;
+ $('status').innerHTML=h;
+ $('enginehint').innerHTML=`<span class="dot ${sp.engine?'ok':'bad'}"></span>${sp.engine?'Scarlet engine answering':'Scarlet engine not answering'}`;
+ const P=[[info.render,'render'],[info.smb,'studio']];
+ if($('paths')){$('paths').innerHTML=P.map(([p])=>`<div><code>${esc(p||'')}</code><button class="s sm" data-p="${esc(p||'')}">Copy</button></div>`).join('');
+ document.querySelectorAll('#paths button').forEach(b=>b.onclick=()=>copyText(b.dataset.p,b));}
+}
+function renderDrives(){
+ $('drives').innerHTML=!drives.length?'No USB drive attached. Plug one into the Proxmox host. <div style="margin-top:8px"><button class="s" onclick="rescan(this)">Rescan</button></div>':drives.map(d=>`<div class="job"><div class="n">${esc(d.label||d.dev)} <span class="m">${esc(d.dev)}</span></div>
+ <div class="m">${esc(d.model||'')} · ${esc(d.fstype||'')} · ${fmt(d.size)}${d.free!=null?' · free '+fmt(d.free):''} · ${d.mounted?'mounted':'not mounted'}</div>
+ <div style="margin-top:8px"><button class="e" onclick="eject('${esc(d.dev)}')">Eject</button></div></div>`).join('');
+}
+function bar(j,label){return j?`<div class="note">${label}: <b>${esc(j.stage||j.state||'starting')}</b>${j.error?' – '+esc(j.detail||j.error):''}</div><div class="bar ${j.state=='done'?'done':j.state=='error'||j.error?'err':''}"><i style="width:${j.percent||0}%"></i></div>`:''}
+
+function renderScarlet(){
+ const P=sp.projects||[];
+ if(!sp.engine){$('projects').innerHTML='<div class="banner" style="margin:0">Scarlet engine is not answering on 127.0.0.1:8732. Projects will show when it is back.</div>';return}
+ if(!P.length){$('projects').innerHTML='No Scarlet projects yet. <a href="'+esc('http://10.0.0.117:8733')+'">Open Scarlet</a> to start one.';return}
+ $('projects').innerHTML=P.map(p=>{
+  const rj=jobs['r:'+p.id],ej=jobs['e:'+p.id];
+  return `<div class="prow"><div><div class="n">${esc(p.name)}${p.archived?'<span class="tag" style="background:#f2f4f7;color:#475467">archived</span>':''}</div>
+  <div class="m">${dur(p.duration)} · ${fmt(p.size)} · ${p.media||0} clip${p.media==1?'':'s'}${p.width?' · '+p.width+'×'+p.height:''} · edited ${ago(p.updated)}</div></div>
+  <div class="act"><a class="btn s" href="${esc(p.open)}" target="_blank" rel="noopener">Open editor</a>
+  <button ${rj&&rj.state=='running'?'disabled':''} onclick="scarletRender('${esc(p.id)}')">Render delivery</button>
+  ${enc.available?`<button class="s" ${ej&&ej.state=='running'?'disabled':''} onclick="scarletEncode('${esc(p.id)}')">Encode on Will's box</button>`:''}</div>
+  ${bar(rj,'Render')}${bar(ej,'Encode')}</div>`}).join('');
+}
+
+function renderEncode(){
+ const avail=enc.available;
+ $('encbanner').innerHTML=avail?'':'<div class="banner"><b>Encode worker not installed on this host.</b> /usr/local/bin/encode-job is missing, so jobs cannot be submitted from here. Editing and files still work; this panel fills in as soon as the worker is installed.</div>';
+ $('sendcard').style.display=avail?'':'none';
+ const J=enc.jobs||[];
+ if(!J.length){$('encjobs').innerHTML=avail?'No encode jobs yet. Send a file above, or push a Scarlet render from the Edit tab.':'No jobs to show.';return}
+ $('encjobs').innerHTML=J.map(j=>{
+  const st=String(j.state||'');const done=/^(done|complete|completed)$/.test(st);const err=/fail|error/.test(st);
+  const isPro=/^prores/i.test(String(j.encoder||''));
+  const settings=[j.encoder,(!isPro&&j.crf!=null&&j.crf!==''?'crf '+j.crf:null),(!isPro?j.preset:null),j.width&&j.height?j.width+'×'+j.height:null].filter(Boolean).join(' · ');
+  const src=j.source?`${esc(j.source)}${j.note?' — '+esc(j.note):''}`:esc(j.note||j.input||'—');
+  return `<div class="job"><div class="jrow"><div class="n">${esc(j.jobId)}${j.projectId?` <a class="m" href="/p/${esc(j.projectId)}">open project</a>`:''}${done?'<span class="tag">finished</span>':''}</div>
+  <div class="m">${done?fmt(j.outputSize||0):esc(st)}</div></div>
+  <div class="m">${src}</div>
+  <div class="m">${esc(settings||'—')}${j.input?' · '+esc(j.input):''} · ${when(j.updated||j.created)}</div>
+  ${j.error?'<div class="note m" style="color:#b42318">'+esc(j.error)+'</div>':''}
+  ${!done&&!err?`<div class="bar"><i style="width:${j.progress||3}%"></i></div><div class="m" style="margin-top:4px">${(j.progress||0).toFixed(0)}% · ${esc(st)}${j.queue!=null?' · queue '+esc(j.queue):''}${j.log?' · '+esc(j.log):''}</div>`:''}
+  ${done?`<div class="m">Output: <code>${esc(j.output||'')}</code> · ${fmt(j.outputSize||0)}</div>`:''}
+  </div>`}).join('');
+}
+
+function renderFiles(){
+ const P=exps.filter(e=>e.category!='other');
+ $('fprojects').innerHTML=!P.length?'No projects yet.':P.map(e=>{const i=exps.indexOf(e),rendered=e.category=='rendered',sj=jobs['s:'+e.name],d=drives[0];
+ const cj=d&&jobs[e.name+d.dev];
+ return `<div class="prow"><div><div class="n">${esc(e.name)}${rendered?'<span class="tag">Rendered on render box</span>':''}</div>
+ <div class="m">${fmt(e.size)} · ${e.files} file${e.files==1?'':'s'} · ${ago(e.mtime)}</div></div>
+ <div class="act"><button class="s ${d?'':'dis'}" ${d?'':'disabled'} title="${d?'Copy to '+esc(d.label||d.dev):'Attach a USB drive to enable'}" ${d?`onclick="copy(${i},'${esc(d.dev)}')"`:''}>Copy to drive</button>
+ ${e.category=='render-projects'||rendered?'':`<button class="sm" ${sj&&sj.state=='running'?'disabled':''} onclick="send(${i})">Send to render box</button>`}</div>
+ ${e.category=='render-projects'||rendered?'':'<div class="note m">Sent projects land in the render share and are uploaded to the render box automatically.</div>'}
+ ${bar(sj,'Send')}${bar(cj,'Drive')}</div>`}).join('');
+ const O=exps.filter(e=>e.category=='other'),q=$('q').value.toLowerCase();
+ $('ocount').textContent='('+O.length+')';
+ $('other').innerHTML='<tr><th>Name</th><th class="r">Size</th><th class="r">Modified</th></tr>'+O.filter(e=>e.name.toLowerCase().includes(q)).map(e=>`<tr><td>${esc(e.name)}</td><td class="r">${fmt(e.size)}</td><td class="r">${ago(e.mtime)}</td></tr>`).join('');
+}
+
+function render(){renderTabs();renderStatus();renderScarlet();renderEncode();renderDrives();renderFiles()}
+
+async function loadScarlet(){try{const r=await api('api/scarlet/projects');sp={projects:r.projects||[],engine:!!r.engine}}catch(e){sp={projects:[],engine:false}}last.edit=Date.now()}
+async function loadEncode(){try{enc=await api('api/encode/jobs')}catch(e){enc={jobs:[],available:false}}last.encode=Date.now()}
+async function loadFiles(){try{const d=await api('api/drives');drives=Array.isArray(d)?d:[];exps=await api('api/exports');rs=await api('api/render')}catch(e){}last.files=Date.now()}
+function loadTab(t){if(t=='edit')loadScarlet().then(render);else if(t=='encode')loadEncode().then(render);else loadFiles().then(render)}
+
+async function pollJobs(){
+ const keys=Object.keys(jobs).filter(k=>jobs[k]&&jobs[k].job&&jobs[k].state=='running');
+ let dirty=false;
+ for(const k of keys){const j=jobs[k];
+  const s=await api(j.send?'api/sendstatus?job='+j.job:'api/status?job='+j.job);
+  if(!s.error){jobs[k]=Object.assign({},j,s);dirty=true}}
+ if(dirty)render();
+}
+
+async function copy(i,dev){const e=exps[i],k=e.name+dev;jobs[k]={state:'starting'};render();
+ const r=await api('api/copy',{name:e.name,dev});if(r.error){jobs[k]={error:r.error,state:'error'};render();return}
+ jobs[k]={job:r.job,state:'running',percent:0};render()}
+async function send(i){const e=exps[i],k='s:'+e.name;jobs[k]={state:'starting'};render();
+ let r=await api('api/send',{name:e.name});
+ if(r.error=='exists'){if(!confirm(e.name+' already exists in render Projects. Overwrite?')){delete jobs[k];render();return}r=await api('api/send?overwrite=1',{name:e.name})}
+ if(r.error){jobs[k]={error:r.error,state:'error'};render();return}
+ jobs[k]={job:r.job,state:'running',percent:0,send:1};render()}
+async function eject(dev){if(!confirm('Eject '+dev+'?'))return;const r=await api('api/eject',{dev});alert(r.error||'Safe to unplug.');loadTab('files')}
+async function rescan(b){b.disabled=true;b.textContent='Scanning…';await loadFiles();render()}
+
+async function scarletRender(pid){
+ const p=(sp.projects||[]).find(x=>x.id==pid);const name=(p&&p.name)||pid;
+ if(!confirm('Render a delivery MP4 of "'+name+'" and save it to Exports/scarlet?'))return;
+ jobs['r:'+pid]={state:'running',stage:'starting render',percent:1};render();
+ const r=await api('api/scarlet/render',{projectId:pid,project:name});
+ if(r.error||!r.job){jobs['r:'+pid]={state:'error',error:r.error||'failed to start'};render();return}
+ trackJob('r:'+pid,r.job,2000);
+}
+async function scarletEncode(pid){
+ const p=(sp.projects||[]).find(x=>x.id==pid);const name=(p&&p.name)||pid;
+ if(!confirm('Pull the newest finished render of "'+name+'" and queue it on the render box?'))return;
+ jobs['e:'+pid]={state:'running',stage:'starting',percent:1};render();
+ const r=await api('api/scarlet/encode',{projectId:pid,project:name});
+ if(r.error||!r.job){jobs['e:'+pid]={state:'error',error:r.error||'failed to start'};render();return}
+ trackJob('e:'+pid,r.job,2000);
+}
+function trackJob(k,jid,ms){
+ const tick=async()=>{const j=jobs[k];if(!j)return;
+  let s;try{s=await api('api/job?job='+jid)}catch(e){setTimeout(tick,ms);return}
+  if(!s.error)jobs[k]=Object.assign({},j,s);
+  render();
+  if(!s.error&&jobs[k].state=='running')setTimeout(tick,ms);
+  else if(s.stage=='queued'||s.jobId)loadEncode().then(render);
+ };
+ setTimeout(tick,300);
+}
+
+/* upload */
+$('upenc').onchange=()=>{const e=$('upenc').value;$('upcrf').value=e=='hevc'?22:e=='prores'?'':'20';$('upcrf').disabled=e=='prores';$('uppreset').disabled=e=='prores'};
+$('upform').onsubmit=ev=>{
+ ev.preventDefault();
+ const f=$('upfile').files[0];
+ if(!f){alert('Pick a file first.');return}
+ if(f.size>MAXUP){alert('File is larger than 20 GB.');return}
+ const enc=$('upenc').value,crf=$('upcrf').value,sz=$('upsize').value.split('x'),ps=$('uppreset').value;
+ const qs=new URLSearchParams({name:f.name,encoder:enc,note:$('upnote').value||f.name});
+ if(crf&&enc!='prores')qs.set('crf',crf);
+ if(sz.length==2){qs.set('width',sz[0]);qs.set('height',sz[1])}
+ if(enc!='prores')qs.set('preset',ps);
+ const x=new XMLHttpRequest();x.open('POST','api/encode/upload?'+qs.toString());
+ const btn=$('upbtn');btn.disabled=true;btn.textContent='Uploading…';
+ $('upmsg').textContent='0% of '+fmt(f.size);
+ x.upload.onprogress=e=>{if(e.lengthComputable){const p=Math.round(e.loaded/e.total*100);$('upmsg').textContent=p+'% of '+fmt(f.size);btn.textContent='Uploading '+p+'%'}};
+ x.onload=()=>{btn.disabled=false;btn.textContent='Send to render box';
+  let r={};try{r=JSON.parse(x.responseText)}catch(e){}
+  if(x.status==200&&r.jobId){$('upmsg').innerHTML='Queued as <b>'+esc(r.jobId)+'</b> — encoding on the render box.';$('upform').reset();$('upcrf').value='20';loadEncode().then(render)}
+  else{$('upmsg').innerHTML='<span style="color:#b42318">'+esc(r.error||('upload failed ('+x.status+')'))+'</span>'}};
+ x.onerror=()=>{btn.disabled=false;btn.textContent='Send to render box';$('upmsg').textContent='Upload failed — network error.'};
+ x.send(f);
+};
+
+$('q').oninput=renderFiles;
+document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
+window.addEventListener('hashchange',()=>{const t=location.hash.slice(1);if(['edit','encode','files'].includes(t)&&t!=tab)setTab(t,true)});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadTab(tab)});
+
+(async()=>{
+ const h=location.hash.slice(1);if(['edit','encode','files'].includes(h))tab=h;renderTabs();
+ info=await api('api/info');
+ $('comp').innerHTML=(info.companion||[]).filter(f=>!/readme/i.test(f)).map(f=>`<a class="btn big" href="companion/${encodeURIComponent(f)}">Download ${esc(f)}</a>`).join('');
+ await Promise.all([loadScarlet(),loadEncode(),loadFiles()]);
+ render();
+ setInterval(()=>{
+  if(document.hidden)return;
+  const iv=tab=='encode'?5000:15000;
+  if(Date.now()-last[tab]>iv-200)loadTab(tab);
+  pollJobs();
+ },2000);
+})();
+</script></main></body></html>

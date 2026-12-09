@@ -10,6 +10,7 @@ import { BootSplash } from "./components/shell/BootSplash";
 import { ReportProblemHost } from "./components/shell/ReportProblem";
 import { RouteErrorScreen } from "./components/shell/RouteErrorScreen";
 import { ProjectsPage } from "./pages/ProjectsPage";
+import { StudioPage } from "./pages/StudioPage";
 import { useUiStore } from "./stores/ui";
 
 /** An older link to a page inside a project opens the project, with what the link carried. */
@@ -38,6 +39,8 @@ const router = createBrowserRouter(createRoutesFromElements(
     <Route path="/register" element={<Navigate to="/" replace />} />
     <Route element={<AppShell />} hydrateFallbackElement={<BootSplash />} errorElement={<RouteErrorScreen />}>
       <Route index element={<ProjectsPage />} />
+      <Route path="/encode" element={<StudioPage />} />
+      <Route path="/files" element={<StudioPage />} />
       <Route path="/settings/kits" element={<Navigate to="/settings#import-export" replace />} />
       <Route path="/settings" lazy={async () => ({ Component: (await import("./pages/SettingsPage")).SettingsPage })}>
         <Route path="skills" lazy={async () => ({ Component: (await import("./pages/SkillsPage")).SkillsPage })} />

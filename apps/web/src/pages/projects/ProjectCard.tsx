@@ -18,6 +18,8 @@ import { Dropdown, MenuItem } from "../../components/shell/WorkspaceNavigation";
 import { ReconnectButton } from "../../components/shell/ReconnectButton";
 import { trashChanged } from "../../components/shell/TrashView";
 import { ComputerIcon, ConnectedDot } from "../../components/ui/ComputerIcon";
+import { useLatestEncode } from "../../lib/studio";
+import { EncodeLine } from "../../components/studio/EncodeStatus";
 import { ConfirmDialog, Field, Icon, InlineError, Modal } from "../../components/ui/primitives";
 
 /**
@@ -126,6 +128,12 @@ function ProjectActivityLine({ p }: { p: ProjectSummary }) {
       </span>)}
     </span>
   </p>;
+}
+
+/** The newest encode of the project on Will’s box, if it has one. */
+function ProjectEncode({ id }: { id: string }) {
+  const job = useLatestEncode(id);
+  return job ? <div className="project-encode"><EncodeLine job={job} /></div> : null;
 }
 
 interface DeviceActions {
@@ -296,6 +304,7 @@ export const ProjectCard = memo(function ProjectCard({ p, lastEdited = relTime(p
         {deviceStatus && <span className="device-pill-status">{deviceStatus}</span>}
       </span>}
       <ProjectActivityLine p={p} />
+      {!p.device && <ProjectEncode id={p.id} />}
     </div>
     {/* The count and the words of the project's workspace: open calls, flagged edits, to-dos, questions and suggestions that wait on the editor.
         While Scarlet is reconnecting to that computer, this says Reconnecting…; once confirmed offline, it says Reconnect instead. */}

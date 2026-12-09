@@ -15,6 +15,23 @@
 		reverse_proxy 127.0.0.1:8732
 	}
 
+	# The studio dashboard (encode on Will's box, files & drives), same origin and same login. The gateway is on the
+	# host network, so the service is reached on loopback. `handle_path` strips /studio, so the dashboard's relative
+	# URLs (api/..., companion/...) land on its own /api/... routes.
+	redir /studio /studio/ 308
+	handle_path /studio/* {
+		basic_auth {
+			vex {$SCARLET_BASIC_HASH}
+		}
+		reverse_proxy 127.0.0.1:8455 {
+			flush_interval -1
+			transport http {
+				read_timeout 30m
+				write_timeout 30m
+			}
+		}
+	}
+
 	handle {
 		basic_auth {
 			vex {$SCARLET_BASIC_HASH}
