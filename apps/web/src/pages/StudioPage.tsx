@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { errorMessage } from "../lib/client";
 import { fmtBytes, relTime } from "../lib/format";
-import { ENCODERS, studioGet, studioPost, useStudio, watchEncodes, isActive, type Encoder } from "../lib/studio";
+import { SsdRow } from "../components/studio/SsdSend";
+import { ENCODERS, studioDelete, studioGet, type SsdList, studioPost, useStudio, watchEncodes, isActive, type Encoder } from "../lib/studio";
 import { StudioNav } from "../components/studio/StudioNav";
 import { EncodeLine, ProjectLink, encLabel } from "../components/studio/EncodeStatus";
 import { WindowActions } from "../components/shell/WorkspaceNavigation";
@@ -112,19 +113,27 @@ export function FilesView() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState<Record<string, string>>({});
   const [q, setQ] = useState("");
+  const [ssd, setSsd] = useState<SsdList>({ entries: [], share: "" });
 
   const load = useCallback(async () => {
     try {
-      const [d, e, r, i] = await Promise.all([studioGet<Drive[]>("/drives"), studioGet<Export[]>("/exports"), studioGet<RenderStatus>("/render"), studioGet<Info>("/info")]);
-      setDrives(Array.isArray(d) ? d : []); setExps(Array.isArray(e) ? e : []); setRs(r); setInfo(i); setError("");
+      const [d, e, r, i, sd] = await Promise.all([studioGet<Drive[]>("/drives"), studioGet<Export[]>("/exports"), studioGet<RenderStatus>("/render"), studioGet<Info>("/info"), studioGet<SsdList>("/ssd")]);
+      setSsd(sd); setDrives(Array.isArray(d) ? d : []); setExps(Array.isArray(e) ? e : []); setRs(r); setInfo(i); setError("");
     } catch (e) { setError(errorMessage(e)); }
     setLoaded(true);
   }, []);
   useEffect(() => {
     void load();
     const t = setInterval(() => { if (!document.hidden) void load(); }, 15000);
-    return () => clearInterval(t);
+    const on = () => void load();
+    window.addEventListener("ssd-changed", on);
+    return () => { clearInterval(t); window.removeEventListener("ssd-changed", on); };
   }, [load]);
+  async function removeSsd(name: string) {
+    if (!window.confirm(`Remove “${name}” from the SSD folder? The originals stay where they are.`)) return;
+    try { await studioDelete(`/ssd?name=${encodeURIComponent(name)}`); } catch (e) { setError(errorMessage(e)); }
+    void load();
+  }
 
   async function track(key: string, path: string, body: unknown, statusPath: string) {
     try {
@@ -180,28 +189,42 @@ export function FilesView() {
       <span><Dot on={!!rs.remote} />Render box: <b>{rs.remote ? "reachable" : "unreachable"}</b></span>
       {rs.free != null && <span><Dot on />Free here: <b>{fmtBytes(rs.free)}</b></span>}
     </section>
+    <section className="hub-card" aria-labelledby="hub-ssd">
+      <h2 id="hub-ssd">SSD folder</h2>
+      <p className="hub-muted hub-note">Open <code className="select-text">{ssd.share || "\\\\10.0.0.228\\render\\SSD"}</code> on your PC or iPad and drag a folder onto your SSD.</p>
+      {!ssd.entries.length ? <EmptyState title="Nothing in the SSD folder" icon="folder" body="Use “Send to SSD folder” on any item below." /> :
+        <ul className="hub-list">{ssd.entries.map(e => <li key={e.name} className="hub-row">
+          <div className="hub-row-main">
+            <div className="hub-row-title"><b title={e.name}>{e.name}</b></div>
+            <div className="hub-muted hub-row-sub">{fmtBytes(e.size)} · {e.files} file{e.files === 1 ? "" : "s"} · {ago(e.mtime)}</div>
+            <div className="hub-path"><code className="select-text">{e.share}</code>
+              <button type="button" className="btn-quiet" onClick={() => void navigator.clipboard?.writeText(e.share)}>Copy path</button></div>
+          </div>
+          <div className="hub-actions"><button type="button" className="btn-danger" onClick={() => void removeSsd(e.name)}>Remove</button></div>
+        </li>)}</ul>}
+    </section>
     <div className="hub-cols">
       <section className="hub-card" aria-labelledby="hub-projects">
         <h2 id="hub-projects">Projects &amp; renders</h2>
         {!loaded ? <Loading /> : !projects.length ? <EmptyState title="Nothing here yet" icon="folder" /> :
           <ul className="hub-list">{projects.map(e => {
             const rendered = e.category === "rendered", sent = e.category === "render-projects", b = busy[e.name];
-            return <li key={e.category + e.name} className="hub-row">
-              <div className="hub-row-main">
+            return <SsdRow key={e.category + e.name} kind={rendered ? "render" : sent ? "sent" : "pack"} id={e.name}
+              main={<>
                 <div className="hub-row-title"><b title={e.name}>{e.name}</b>{rendered && <span className="hub-tag">Rendered</span>}{sent && <span className="hub-tag">On box</span>}</div>
                 <div className="hub-muted hub-row-sub">{fmtBytes(e.size)} · {e.files} file{e.files === 1 ? "" : "s"} · {ago(e.mtime)}</div>
-              </div>
-              <div className="hub-actions">
+              </>}
+              actions={<>
                 <button type="button" className="btn-ghost" disabled={!drive || !!b} title={drive ? `Copy to ${drive.label || drive.dev}` : "Attach a USB drive to enable"}
                   onClick={() => drive && copyTo(e, drive.dev)}>{b ? b : "Copy to drive"}</button>
                 {!rendered && !sent && <button type="button" className="btn-ghost" disabled={!!b} onClick={() => void send(e)}>Send to render box</button>}
-              </div>
-            </li>;
+              </>} />;
           })}</ul>}
         <details className="hub-details"><summary>Other files <span className="hub-muted">({exps.filter(e => e.category === "other").length})</span></summary>
           <input type="search" className="field" placeholder="Search other files…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search other files" />
-          <ul className="hub-list">{others.map(e => <li key={e.name} className="hub-row hub-row-tight">
-            <div className="hub-row-main"><b title={e.name}>{e.name}</b></div><span className="hub-muted">{fmtBytes(e.size)} · {ago(e.mtime)}</span></li>)}</ul>
+          <ul className="hub-list">{others.map(e => <SsdRow key={e.name} kind="pack" id={e.name}
+            main={<><b title={e.name}>{e.name}</b><div className="hub-muted hub-row-sub">{fmtBytes(e.size)} · {e.files} file{e.files === 1 ? "" : "s"} · {ago(e.mtime)}</div></>}
+            actions={<button type="button" className="btn-ghost" disabled={!!busy[e.name]} onClick={() => void send(e)}>{busy[e.name] || "Send to render box"}</button>} />)}</ul>
         </details>
       </section>
       <div className="hub-side">

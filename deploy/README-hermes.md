@@ -55,3 +55,11 @@ studio-export service on `127.0.0.1:8455` (gateway is on the host network). `:84
   downloads the output; job->project map in `/var/lib/studio-export/jobmap.json`.
 - Web rebuild without a new image: run `apps/web` build inside the existing `scarlet-hermes` image with the source mounted,
   copy `dist` to `/srv/spdata/scarlet/web`, re-add the `scarlet-session.js` tag, `docker restart scarlet-gateway`.
+
+## Send to SSD folder
+
+One click copies (never moves) an item into `/srv/render/SSD/<name>/` (share `\\10.0.0.228\render\SSD`) so it can be dragged
+onto an external SSD for Resolve on the iPad. Backend in `deploy/studio-export.app.py`: `POST /api/ssd/send {kind: pack|render|sent|encode|project, id}`
+(job polled at `/api/job`), `GET /api/ssd`, `DELETE /api/ssd?name=` (path-checked to stay inside SSD/). A project gets a Resolve hand-off:
+delivery-quality render + original media in `Media/` + `.fcpxml`/`.otio` (file list from the engine's `versions/head/handoff`). Existing names get ` (2)`.
+UI: Files rows + SSD section, Encode jobs, project ⋯ menu (`components/studio/Ssd*.tsx`).

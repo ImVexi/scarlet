@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { fmtBytes } from "../../lib/format";
+import { SsdSend } from "./SsdSend";
 import { downloadUrl, isActive, isDone, isFailed, outputPath, type EncodeJob } from "../../lib/studio";
 
 const ENC_LABEL: Record<string, string> = { h264: "H.264", hevc: "HEVC", prores: "ProRes" };
@@ -8,6 +9,7 @@ export const encLabel = (e?: string | null) => (e && ENC_LABEL[e]) || e || "";
 export function stateWord(j: EncodeJob): string {
   if (isDone(j)) return "Done";
   if (isFailed(j)) return "Failed";
+  if (j.state === "finalizing") return "Fetching result";
   if (j.state === "queued") return j.queue ? `Queued · ${j.queue} ahead` : "Queued";
   return `Encoding ${Math.round(j.progress)}%`;
 }
@@ -29,6 +31,7 @@ export function EncodeLine({ job, withLinks }: { job: EncodeJob; withLinks?: boo
       {job.outputSize ? <span className="hub-muted"> · {fmtBytes(job.outputSize)}</span> : null}
       {" "}<a className="hub-link" href={downloadUrl(job)} download>Download</a>
     </p>}
+    {isDone(job) && withLinks && job.output && <SsdSend kind="encode" id={job.dir} />}
   </div>;
 }
 

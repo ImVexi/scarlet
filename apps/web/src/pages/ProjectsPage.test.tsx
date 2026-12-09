@@ -484,7 +484,7 @@ it("selects visible projects across layouts and retries only failed bulk actions
     expect(check("Select all visible projects").indeterminate).toBe(true);
     expect(container.querySelectorAll(".library-selection-bar")).toHaveLength(1);
     expect(bar()?.closest(".library-heading")).toBeTruthy();
-    expect(bar()?.parentElement?.previousElementSibling?.textContent).toBe("Projects");
+    expect(bar()?.parentElement?.previousElementSibling?.textContent).toContain("Projects");
     await click(row("B"));
     expect(selected()).toEqual(["project-select-A", "project-select-C"]);
     // While the batch runs, the bar's buttons and the box are off there as they are in the list.

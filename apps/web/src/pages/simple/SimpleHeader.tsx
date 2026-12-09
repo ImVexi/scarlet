@@ -2,6 +2,7 @@ import { activeDevice } from "../../lib/client";
 import { cachedComputer } from "../../lib/linkedDevices";
 import { ComputerIcon, ConnectedDot } from "../../components/ui/ComputerIcon";
 import { EncodeDialog } from "../../components/studio/EncodeDialog";
+import { SsdDialog } from "../../components/studio/SsdDialog";
 import { useState, type Dispatch, type SetStateAction } from "react";
 import { Link, useParams } from "react-router-dom";
 import { UpdateShortcut, useUpdateMenu } from "../../components/shell/UpdateButton";
@@ -58,6 +59,7 @@ export function SimpleHeader(props: SimpleHeaderProps) {
  */
 function MoreMenu({ projectName, menuSays, toLearn, transcript, setTranscript, setPanel, openLearnings, exportReady }: SimpleHeaderProps) {
   const [encodeOpen, setEncodeOpen] = useState(false);
+  const [ssdOpen, setSsdOpen] = useState(false);
   const projectId = useParams().id ?? "";
   const exportStatus = useExportStatus();
   const exportWarning = useExportWarning();
@@ -102,6 +104,7 @@ function MoreMenu({ projectName, menuSays, toLearn, transcript, setTranscript, s
       <CachingMenuItem close={close} />
       <ExportMenuItem ready={exportReady} onOpen={() => setPanel("export")} close={close} />
       <MenuItem onClick={() => { close(); setEncodeOpen(true); }}><Icon name="server" />Encode on Will’s box</MenuItem>
+      <MenuItem onClick={() => { close(); setSsdOpen(true); }}><Icon name="upload" />Send to SSD folder</MenuItem>
       <div role="separator" className="my-1 border-t border-line" />
       <MenuItem onClick={() => { close(); openLearnings(); }} title={toLearn ? `${plural(toLearn, "rule")} to review` : undefined}>
         <Icon name="bulb" />Learnings{toLearn > 0 && <span className="menu-dot" role="img" aria-label={`${plural(toLearn, "rule")} to review`} />}</MenuItem>
@@ -124,5 +127,6 @@ function MoreMenu({ projectName, menuSays, toLearn, transcript, setTranscript, s
     <UpdateShortcut updates={updates} readyOnly onOpenChange={setUpdatesPopoverOpen} />
     {menu}
     {encodeOpen && projectId && <EncodeDialog projectId={projectId} projectName={projectName} onClose={() => setEncodeOpen(false)} />}
+    {ssdOpen && projectId && <SsdDialog projectId={projectId} projectName={projectName} onClose={() => setSsdOpen(false)} />}
   </>;
 }

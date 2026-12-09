@@ -4881,7 +4881,7 @@ it("keeps Back, the model selector, a compact Media icon and ⋯ in the chat hea
   expect(moreButton().getAttribute("aria-description")).toBeNull();
   await openMenu();
   expect(container.querySelector('[role="menu"] .simple-menu-project')?.textContent).toBe(data.project.name);
-  expect(menuItems()).toEqual(["Export", "Learnings", "Transcript", "Transitions", "Project settings", "App settings", "Updates"]);
+  expect(menuItems()).toEqual(["Export", "Encode on Will’s box", "Send to SSD folder", "Learnings", "Transcript", "Transitions", "Project settings", "App settings", "Updates"]);
   expect(container.querySelector('[role="menu"] .menu-dot')).toBeNull();
   await click(menuItem("Transitions"));
   expect(container.querySelector('[role="dialog"][aria-label="Transitions"]')).not.toBeNull();

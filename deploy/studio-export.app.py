@@ -71,7 +71,7 @@ def latest(p):
 
 
 def is_project(r, n):
-    return r == "/srv/spdata/resolve-test" and n == "pack-v1"
+    return (r, n) in (("/srv/spdata/resolve-test", "pack-v1"), ("/srv/spdata/exports", "ipad-bench"))
 
 
 def exports():
@@ -467,6 +467,11 @@ def encode_jobs():
                     outs.append((f, os.path.getsize(p)))
         outs.sort(key=lambda x: -x[1])
         st = str(status.get("state") or status.get("status") or "queued").lower()
+        if st in ("done", "complete", "completed"):
+            # status.json can sync before the output file does: not done until the file is here in full.
+            want = status.get("outputBytes")
+            if not outs or (isinstance(want, (int, float)) and want and outs[0][1] < want):
+                st = "finalizing"
         prog = status.get("progress")
         if prog is None:
             prog = status.get("percent")
@@ -476,7 +481,9 @@ def encode_jobs():
             prog = 0.0
         if prog <= 1.0 and st not in ("done", "complete", "completed", "error", "failed"):
             prog *= 100
-        if st in ("done", "complete", "completed"):
+        if st == "finalizing":
+            prog = 99.0
+        elif st in ("done", "complete", "completed"):
             prog = 100.0
         enc = job.get("encoder") or status.get("encoder") or ""
         outsize = status.get("outputBytes")
@@ -532,6 +539,254 @@ def encode_jobs():
             e["project"] = m.get("project")
     out.sort(key=lambda j: -(j.get("updated") or 0))
     return {"jobs": out, "available": have_encode(), "bin": ENCODE_BIN}
+
+
+# --- Send to SSD folder -------------------------------------------------------------
+SSD = RENDER + "/SSD"
+SSD_SHARE = "\\\\10.0.0.228\\render\\SSD"
+SSD_README = """SSD folder
+==========
+Things the studio put here so you can drag them onto your external SSD (for the iPad / DaVinci Resolve).
+Open this share on the PC or iPad:  \\\\10.0.0.228\\render\\SSD  (user: vex)
+Each folder is a complete copy. Originals stay where they were; delete folders here whenever you are done
+(Files tab -> SSD folder -> Remove). Resolve hand-off folders hold the rendered timeline, the original media in
+Media/ and the .fcpxml/.otio timeline files.
+"""
+_ssd_lock = threading.Lock()
+
+
+def ssd_init():
+    os.makedirs(SSD, exist_ok=True)
+    os.chmod(SSD, 0o755)
+    rp = os.path.join(SSD, "README.txt")
+    if not os.path.exists(rp):
+        with open(rp, "w") as f:
+            f.write(SSD_README)
+        os.chmod(rp, 0o644)
+
+
+def ssd_list():
+    ssd_init()
+    out = []
+    for n in sorted(os.listdir(SSD)):
+        p = os.path.join(SSD, n)
+        if n.startswith(".") or n == "README.txt" or os.path.islink(p):
+            continue
+        s, c = du(p)
+        out.append({"name": n, "size": s, "files": c, "mtime": latest(p), "kind": "folder" if os.path.isdir(p) else "file",
+                    "share": SSD_SHARE + "\\" + n})
+    out.sort(key=lambda e: -e["mtime"])
+    return {"entries": out, "share": SSD_SHARE, "free": free_bytes()}
+
+
+def free_bytes():
+    st = os.statvfs(RENDER)
+    return st.f_bavail * st.f_frsize
+
+
+def clean_name(n):
+    n = re.sub(r"[<>:\"/\\|?*\x00-\x1f]", "_", str(n)).strip(" .")
+    return (n or "Untitled")[:120]
+
+
+def reserve_dest(name):
+    """Return a non-existing folder name under SSD (' (2)' suffix when taken) and make its hidden partial dir."""
+    with _ssd_lock:
+        final, k = name, 2
+        while os.path.exists(os.path.join(SSD, final)) or os.path.exists(os.path.join(SSD, "." + final + ".partial")):
+            final = "%s (%d)" % (name, k); k += 1
+        os.makedirs(os.path.join(SSD, "." + final + ".partial"))
+        return final
+
+
+def ssd_copy_files(j, items, final):
+    """items: list of (kind, relpath, src_or_text). Copies into SSD/.final.partial then renames to SSD/final."""
+    part = os.path.join(SSD, "." + final + ".partial")
+    try:
+        for kind, rel, src in items:
+            dst = os.path.normpath(os.path.join(part, rel))
+            if not dst.startswith(part + os.sep):
+                raise RuntimeError("bad path in copy plan")
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            j["stage"] = "copying " + os.path.basename(rel)[:60]
+            if kind == "text":
+                with open(dst, "w") as f:
+                    f.write(src)
+                j["copied"] += len(src.encode())
+            else:
+                with open(src, "rb") as fi, open(dst, "wb") as fo:
+                    while True:
+                        b = fi.read(8 << 20)
+                        if not b:
+                            break
+                        fo.write(b)
+                        j["copied"] += len(b)
+                        j["percent"] = min(99, int(j["copied"] * 100 / max(1, j["total"])))
+                shutil.copystat(src, dst)
+        os.rename(part, os.path.join(SSD, final))
+        j.update(state="done", percent=100, stage="done", name=final, share=SSD_SHARE + "\\" + final,
+                 path=os.path.join(SSD, final))
+    except Exception as e:
+        shutil.rmtree(part, ignore_errors=True)
+        j.update(state="error", error=str(e)[:300])
+
+
+def plan_tree(src, prefix="", skip=()):
+    items = []
+    if os.path.isfile(src):
+        return [("file", os.path.basename(src), src)]
+    for dp, dns, fs in os.walk(src):
+        dns[:] = [d for d in dns if not os.path.islink(os.path.join(dp, d))]
+        for f in sorted(fs):
+            p = os.path.join(dp, f)
+            if os.path.islink(p) or (dp == src and f in skip):
+                continue
+            items.append(("file", os.path.join(prefix, os.path.relpath(p, src)), p))
+    return items
+
+
+def items_total(items):
+    return sum(os.path.getsize(s) if k == "file" else len(s.encode()) for k, _, s in items)
+
+
+def need_space(total):
+    need = int(total * 1.02) + (64 << 20)
+    fr = free_bytes()
+    if fr < need:
+        raise RuntimeError("Not enough free space on the share: need %d MB, have %d MB" % (need >> 20, fr >> 20))
+
+
+def ssd_job(jid, kind, ident):
+    j = JOBS[jid]
+    try:
+        ssd_init()
+        if kind in ("pack", "sent", "render"):
+            ident = os.path.basename(ident)
+            base = {"pack": None, "sent": RENDER + "/Projects", "render": RENDER + "/Exports"}[kind]
+            src = None
+            for r in ([base] if base else ROOTS):
+                p = os.path.join(r, ident)
+                if ident and not ident.startswith(".") and os.path.isdir(p) and not os.path.islink(p) and ident != "_companion":
+                    src = p; break
+            if not src:
+                raise RuntimeError("unknown item")
+            skip = ("status.json", "job.json") if kind == "render" else ()
+            items = plan_tree(src, skip=skip)
+            name = clean_name(ident)
+        elif kind == "encode":
+            d = os.path.join(RENDER, "Exports", os.path.basename(ident))
+            fs = [f for f in (os.listdir(d) if os.path.isdir(d) else []) if f not in ("status.json", "job.json")
+                  and not f.startswith(".") and os.path.isfile(os.path.join(d, f))]
+            if not fs:
+                raise RuntimeError("this job has no finished output yet")
+            items = [("file", f, os.path.join(d, f)) for f in sorted(fs)]
+            name = clean_name(os.path.splitext(max(fs, key=lambda f: os.path.getsize(os.path.join(d, f))))[0])
+        elif kind == "project":
+            return ssd_project(jid, ident)
+        else:
+            raise RuntimeError("bad kind")
+        total = items_total(items)
+        j.update(total=total, stage="checking space")
+        need_space(total)
+        final = reserve_dest(name)
+        j.update(name=final, stage="copying")
+        ssd_copy_files(j, items, final)
+    except Exception as e:
+        j.update(state="error", error=str(e)[:300])
+
+
+def ssd_project(jid, pid):
+    j = JOBS[jid]
+    code, obj = engine("/projects/%s" % quote(pid), timeout=20)
+    pj = (obj or {}).get("project") or {}
+    if code != 200 or not pj:
+        raise RuntimeError("project not found (%s)" % code)
+    pname = clean_name(pj.get("name") or pid)
+    j.update(stage="planning hand-off", percent=1)
+    folder = "%s/%s - Resolve hand-off" % (SSD, pname)
+    code, plan = engine("/projects/%s/versions/head/handoff" % quote(pid), "POST", {"folder": folder}, timeout=120)
+    if code != 200:
+        raise RuntimeError("hand-off plan failed (%s)" % code)
+    media = plan.get("mediaBytes") or 0
+    need_space(media + (2 << 30))
+    j.update(stage="rendering timeline", percent=2)
+    code, obj = engine("/projects/%s/renders" % quote(pid), "POST", {"kind": "full", "quality": "delivery"}, timeout=60)
+    rid = ((obj.get("render") or {}).get("id")) if isinstance(obj, dict) else None
+    if code not in (200, 201, 202) or not rid:
+        raise RuntimeError("render request failed (%s)" % code)
+    deadline, state, prog, err = time.time() + 3600, "queued", 0.0, None
+    while time.time() < deadline:
+        time.sleep(2)
+        c, o = engine("/renders/%s" % rid, timeout=15)
+        r = (o.get("render") or {}) if isinstance(o, dict) else {}
+        state = r.get("state") or state
+        pr = r.get("progress")
+        prog = float(pr) if isinstance(pr, (int, float)) else prog
+        if state in ("done", "failed", "cancelled", "error"):
+            err = r.get("error"); break
+        j.update(stage="rendering %d%%" % int(prog * 100), percent=max(2, min(40, 2 + int(prog * 38))))
+    if state != "done":
+        raise RuntimeError((err or ("render " + state))[:300])
+    os.makedirs(UPLOAD_TMP, exist_ok=True)
+    tmp = os.path.join(UPLOAD_TMP, "ssd-%s.mp4" % jid)
+    try:
+        j.update(stage="fetching render", percent=41)
+        engine("/renders/%s/file" % rid, timeout=1800, stream_to=tmp)
+        items = [("file", "%s - delivery.mp4" % pname, tmp)]
+        for f in plan.get("files", []):
+            rel = f["path"]
+            if "text" in f:
+                items.append(("text", rel, f["text"]))
+            else:
+                src = f["source"]
+                if src.startswith("/data/"):
+                    src = "/srv/spdata/scarlet/data/" + src[len("/data/"):]
+                src = os.path.realpath(src)
+                if not src.startswith("/srv/spdata/scarlet/data/") or not os.path.isfile(src):
+                    raise RuntimeError("media file missing: %s" % rel)
+                items.append(("file", rel, src))
+        total = items_total(items)
+        need_space(total)
+        final = reserve_dest("%s - Resolve hand-off" % pname)
+        j.update(total=total, copied=0, name=final, percent=42)
+        ssd_copy_files(j, items, final)
+    finally:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+
+
+def ssd_start(kind, ident):
+    if kind not in ("pack", "render", "sent", "encode", "project") or not ident:
+        return None, "bad request"
+    if kind == "project" and not re.fullmatch(r"[A-Za-z0-9_\-]{3,64}", ident):
+        return None, "bad project"
+    if kind == "project" and not engine_ok():
+        return None, "Scarlet engine unreachable"
+    jid = os.urandom(6).hex()
+    JOBS[jid] = {"state": "running", "kind": "ssd", "what": kind, "percent": 0, "copied": 0, "total": 0, "stage": "starting"}
+
+    def run():
+        try:
+            ssd_job(jid, kind, ident)
+        except Exception as e:
+            JOBS[jid].update(state="error", error=str(e)[:300])
+    threading.Thread(target=run, daemon=True).start()
+    return jid, None
+
+
+def ssd_delete(name):
+    real = os.path.realpath(SSD)
+    if not name or name in (".", "..") or "/" in name or "\\" in name or name == "README.txt":
+        raise ValueError("bad name")
+    p = os.path.join(real, name)
+    if os.path.islink(p):
+        os.remove(p); return
+    rp = os.path.realpath(p)
+    if os.path.dirname(rp) != real or not os.path.exists(rp):
+        raise ValueError("not in the SSD folder")
+    shutil.rmtree(rp) if os.path.isdir(rp) else os.remove(rp)
 
 
 PAGE = open(os.path.join(os.path.dirname(__file__), "index.html")).read()
@@ -602,6 +857,8 @@ class H(BaseHTTPRequestHandler):
                         self.send(200, scarlet_projects())
                     except EngineDown:
                         self.send(200, {"projects": [], "engine": False, "error": "engine unreachable"})
+            elif u.path == "/api/ssd":
+                self.send(200, ssd_list())
             elif u.path == "/api/job":
                 j = JOBS.get(parse_qs(u.query).get("job", [""])[0])
                 self.send(200, j if j else {"error": "bad job"})
@@ -708,6 +965,9 @@ class H(BaseHTTPRequestHandler):
         try:
             if u.path == "/api/send":
                 return self.send(200, start_send(str(d.get("name", "")), bool(d.get("overwrite")) or "overwrite" in q))
+            if u.path == "/api/ssd/send":
+                jid, err = ssd_start(str(d.get("kind", "")), str(d.get("id", "")))
+                return self.send(400 if err else 200, {"error": err} if err else {"job": jid})
             if u.path == "/api/scarlet/render":
                 pid = str(d.get("projectId", ""))
                 if not re.fullmatch(r"[A-Za-z0-9_\-]{3,64}", pid):
@@ -740,7 +1000,7 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, {"job": jid})
             dev = str(d.get("dev", ""))
             if not re.fullmatch(r"/dev/[A-Za-z0-9]+", dev):
-                return self.send(400, {"error": "bad dev"})
+                return self.send(400, {"error": "No USB drive attached" if not dev else "bad dev"})
             if u.path == "/api/copy":
                 name = str(d.get("name", ""))
                 if name not in {e["name"] for e in exports()}:
@@ -753,5 +1013,20 @@ class H(BaseHTTPRequestHandler):
         except Exception as e:
             self.send(500, {"error": str(e)[:200]})
 
+    def do_DELETE(self):
+        if not self.auth():
+            return
+        u = urlparse(self.path)
+        try:
+            if u.path == "/api/ssd":
+                ssd_delete(parse_qs(u.query).get("name", [""])[0])
+                return self.send(200, {"ok": True})
+            self.send(404, {"error": "not found"})
+        except ValueError as e:
+            self.send(400, {"error": str(e)})
+        except Exception as e:
+            self.send(500, {"error": str(e)[:200]})
 
+
+ssd_init()
 ThreadingHTTPServer(("0.0.0.0", PORT), H).serve_forever()

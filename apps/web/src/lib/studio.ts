@@ -84,3 +84,38 @@ export function watchEncodes(): () => void {
 export function useLatestEncode(projectId: string): EncodeJob | undefined {
   return useStudio(s => s.jobs.find(j => j.projectId === projectId));
 }
+
+/* ---------------------------------------------------------------------------------------------- SSD folder */
+
+export type SsdKind = "pack" | "render" | "sent" | "encode" | "project";
+export interface SsdEntry { name: string; size: number; files: number; mtime: number; kind: string; share: string }
+export interface SsdList { entries: SsdEntry[]; share: string; free?: number }
+export interface SsdState {
+  phase: "idle" | "running" | "done" | "error";
+  percent: number; stage?: string; copied?: number; total?: number; name?: string; share?: string; error?: string;
+}
+export const SSD_IDLE: SsdState = { phase: "idle", percent: 0 };
+
+export const studioDelete = async (path: string): Promise<void> => {
+  const r = await fetch(BASE + path, { method: "DELETE" });
+  const out = await r.json().catch(() => ({})) as { error?: string };
+  if (!r.ok || out.error) throw new Error(out.error || `Studio answered ${r.status}`);
+};
+
+/** Starts one copy into the share's SSD folder and follows it until it is done. */
+export async function sendToSsd(kind: SsdKind, id: string, on: (s: SsdState) => void): Promise<void> {
+  on({ phase: "running", percent: 0, stage: "starting" });
+  try {
+    const { job } = await studioPost<{ job: string }>("/ssd/send", { kind, id });
+    for (;;) {
+      await new Promise(res => setTimeout(res, 800));
+      const s = await studioGet<{ state?: string; percent?: number; stage?: string; copied?: number; total?: number; name?: string; share?: string; error?: string }>(`/job?job=${job}`);
+      if (s.error || s.state === "error") throw new Error(s.error || "Copy failed");
+      if (s.state === "done") { on({ phase: "done", percent: 100, name: s.name, share: s.share, copied: s.copied, total: s.total }); break; }
+      on({ phase: "running", percent: s.percent ?? 0, stage: s.stage, copied: s.copied, total: s.total });
+    }
+  } catch (e) {
+    on({ phase: "error", percent: 0, error: e instanceof Error ? e.message : String(e) });
+  }
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("ssd-changed"));
+}

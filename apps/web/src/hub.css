@@ -69,3 +69,7 @@
 .hub-choice[aria-checked="true"] { background: var(--color-raised); border-color: var(--color-muted); }
 .hub-choice:disabled { opacity: .6; }
 .studio-dialog .hub-lede { margin-bottom: 12px; }
+.hub-row-full { grid-column: 1 / -1; }
+.hub-row-full .hub-line { margin: 0; }
+.ssd-send { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; margin-top: 8px; min-width: 0; }
+.ssd-send .hub-line { align-self: stretch; }
