@@ -5,6 +5,7 @@ import { deviceName } from "./deviceScope";
 import { api, activeDevice, errorMessage } from "./client";
 import { appLog, withoutAddresses } from "./appLog";
 import { desktop } from "./desktop";
+import { isBrowserMode, setExportFolderName } from "./browserBridge";
 import { renderCompletion } from "./renderCompletion";
 import { useProjectStore, type ProjectData } from "../stores/project";
 import { useUiStore } from "../stores/ui";
@@ -192,7 +193,9 @@ async function run(projectId: string, file: ExportFile, context: string, version
     if (file.format === "folder") {
       update({ phase: "saving", remainingSeconds: undefined });
       // The timeline files link the copies where the folder will be, so the engine is told where that is.
-      const { files, staging } = await api.handoff(projectId, version, path!);
+      // A browser has no folder picker: the engine writes the hand-off under the exports folder it serves.
+      if (isBrowserMode()) setExportFolderName(path!);
+      const { files, staging } = await api.handoff(projectId, version, isBrowserMode() ? `/exports/${path}` : path!);
       handoffStaging = staging;
       if (cancelled) return;
       const saved = await desktop.finishFolderExport(ticket, files);

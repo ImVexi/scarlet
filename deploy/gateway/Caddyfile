@@ -1,0 +1,25 @@
+# Scarlet browser gateway (Hermes fork). Serves the built workspace and proxies the engine under /engine, behind
+# HTTP Basic auth. Loopback only for the engine; this is the one LAN door.
+{
+	admin off
+	auto_https off
+}
+
+:{$SCARLET_UI_PORT} {
+	root * /srv/web
+	encode gzip zstd
+
+	@engine path /engine/*
+	handle @engine {
+		uri strip_prefix /engine
+		reverse_proxy 127.0.0.1:8732
+	}
+
+	handle {
+		basic_auth {
+			vex {$SCARLET_BASIC_HASH}
+		}
+		try_files {path} /index.html
+		file_server
+	}
+}

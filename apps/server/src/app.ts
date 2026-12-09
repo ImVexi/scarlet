@@ -33,6 +33,8 @@ import { transitionRoutes } from "./routes/transitions.js";
 import { kitRoutes } from "./routes/kits.js";
 import { lutRoutes } from "./routes/luts.js";
 import { graphicRoutes } from "./routes/graphics.js";
+import { hermesRoutes } from "./routes/hermes.js";
+import { hermesExportRoutes } from "./routes/hermesExports.js";
 import { historyRoutes } from "./routes/history.js";
 import { evalExportRoutes } from "./routes/evalExport.js";
 import { scheduleTrashPurge } from "./services/trash.js";
@@ -384,6 +386,8 @@ export function createApp(options: ServerOptions): ScarletApp {
   api.route("/", settingsRoutes(ctx));
   api.route("/", youtubeRoutes(ctx));
   api.route("/", storageRoutes(ctx));
+  api.route("/", hermesRoutes(ctx));
+  api.route("/", hermesExportRoutes(ctx));
   api.route("/", evalExportRoutes(ctx));
   app.route("/api", api);
 

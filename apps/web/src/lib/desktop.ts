@@ -8,9 +8,11 @@ import type { AgentAvailability, HandoffFile, UpdateBuild } from "@scarlet/share
 import type { ChatModel as AgentPick } from "@scarlet/timeline";
 import { invoke as nativeInvoke } from "@tauri-apps/api/core";
 import { appLog, errorName, withoutAddresses } from "./appLog";
+import { browserInvoke, browserListen, isBrowserMode } from "./browserBridge";
 
+/** True in the Tauri window, and in a browser served by the headless gateway (see browserBridge.ts). */
 export function isDesktop(): boolean {
-  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+  return typeof window !== "undefined" && ("__TAURI_INTERNALS__" in window || isBrowserMode());
 }
 
 export interface EngineStatus {
@@ -126,7 +128,7 @@ function failureReason(error: unknown, args?: Record<string, unknown>) {
 
 async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   try {
-    const result = await nativeInvoke<T>(cmd, args);
+    const result = await (isBrowserMode() ? browserInvoke<T>(cmd, args) : nativeInvoke<T>(cmd, args));
     failures.delete(cmd);
     return result;
   } catch (error) {
@@ -155,6 +157,7 @@ async function registerListener(event: string, register: () => Promise<Unlisten>
 /** Hear each of the desktop's `event`s. `name` is the listener as the log records it. */
 function listenFor<T>(name: string, event: string, cb: (payload: T) => void) {
   return registerListener(name, async () => {
+    if (isBrowserMode()) return browserListen(event, payload => cb(payload as T));
     const { listen } = await import("@tauri-apps/api/event");
     return listen<T>(event, e => cb(e.payload));
   });

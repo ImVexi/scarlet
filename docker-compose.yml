@@ -1,0 +1,58 @@
+# Scarlet headless engine + browser gateway (Hermes fork).
+#
+#   docker compose up -d          # engine on 127.0.0.1:8732, gateway (Basic auth) on 0.0.0.0:8733
+#
+# Host networking is deliberate: this host's bridge network can't carry large TCP responses (apt and HTTP downloads
+# stall), and the engine also needs to see the LAN for a local model server. The engine binds loopback only; the
+# gateway is the one door on the LAN, behind HTTP Basic auth.
+services:
+  engine:
+    image: scarlet-hermes:latest
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+    container_name: scarlet-engine
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      SCARLET_DATA: /data
+      SCARLET_HOST: 127.0.0.1
+      SCARLET_PORT: "8732"
+      SCARLET_SELF_URL: http://127.0.0.1:8732
+      SCARLET_TELEMETRY_ENABLED: "false"
+      SCARLET_OFFLINE: "1"
+      SCARLET_HERMES_INBOX: /inbox
+      SCARLET_EXPORTS_DIR: /exports
+      SCARLET_SKILLS_SEED: /app/skills
+      HOME: /root
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,video,utility
+    volumes:
+      - /srv/spdata/scarlet/data:/data
+      - /srv/spdata/scarlet/inbox:/inbox
+      - /srv/spdata/scarlet/requests:/requests
+      - /srv/render:/media/render:ro
+      - /srv/render/Exports/scarlet:/exports
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu, video]
+
+  gateway:
+    image: caddy:2-alpine
+    container_name: scarlet-gateway
+    network_mode: host
+    restart: unless-stopped
+    depends_on: [engine]
+    entrypoint: ["/bin/sh", "/gateway/start.sh"]
+    environment:
+      SCARLET_UI_PORT: "8733"
+    volumes:
+      - ./deploy/gateway/Caddyfile:/gateway/Caddyfile:ro
+      - ./deploy/gateway/start.sh:/gateway/start.sh:ro
+      - /root/.config/studio-export/auth:/run/secrets/scarlet_basic_auth:ro
+      - /srv/spdata/scarlet/data:/data:ro
+      - /srv/spdata/scarlet/web:/srv/web

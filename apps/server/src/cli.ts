@@ -144,6 +144,19 @@ async function runServe(argv: string[]) {
       const ready = { port: info.port, url: `http://127.0.0.1:${info.port}`, token, editorToken: editorToken(ctx), userId: user.id, dataDir, version: SCARLET_VERSION };
       console.log(`SCARLET_READY ${JSON.stringify(ready)}`);
       logReady(info.port);
+    // The Hermes assets inbox: external agents drop generated assets here. See services/hermesInbox.ts.
+    if (process.env.SCARLET_HERMES_INBOX) {
+      void import("./services/hermesInbox.js").then(({ startInbox }) => {
+        const stop = startInbox({
+          dir: process.env.SCARLET_HERMES_INBOX!,
+          baseUrl: process.env.SCARLET_SELF_URL ?? `http://127.0.0.1:${info.port}`,
+          token,
+          log: line => ctx.log(line),
+        }, Number(process.env.SCARLET_HERMES_INBOX_INTERVAL ?? 3000));
+        ctx.shutdown.addEventListener("abort", () => stop(), { once: true });
+        ctx.log(`[hermes-inbox] watching ${process.env.SCARLET_HERMES_INBOX}`);
+      });
+    }
       return;
     }
     const settings = ctx.settings();

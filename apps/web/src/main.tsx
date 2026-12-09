@@ -1,6 +1,7 @@
 import { restoreLastProject, restoreUpdatePlace } from "./lib/updatePlace";
 import { StrictMode } from "react";
 import { desktop, isDesktop } from "./lib/desktop";
+import { installBrowserTransport } from "./lib/browserBridge";
 import { appLog, errorName, startAppLog, withoutAddresses } from "./lib/appLog";
 import { startPlaybackLog } from "./lib/playbackLog";
 import { startUiLog } from "./lib/uiLog";
@@ -16,6 +17,8 @@ import "./index.css";
 import "./workspace.css";
 
 async function launch() {
+  // A browser session reaches the headless engine through the gateway (see lib/browserBridge.ts).
+  installBrowserTransport();
   const root = document.getElementById("root")!;
   const desktopOnly = "Open Scarlet in the desktop app.";
   if (!isDesktop()) {
